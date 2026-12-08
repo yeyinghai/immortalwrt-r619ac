@@ -50,3 +50,5 @@ luci-app-argon-config
 # 自制 SSH 登录预警（源码 github.com/yeyinghai/openwrt-safedog，编译时现打 apk）
 luci-app-sshguard
 # 旧固件里有、ImmortalWrt 官方源没有的：adbyby-plus（用 AdGuardHome 代替）、accesscontrol、guest-wifi、sfe（新版自带流量卸载）、webadmin、tencentddns（改用 ddns + dnspod）
+# 第三方主题 MaoFan 猫点饭 + 家庭网络仪表盘（github.com/huladabang/luci-theme-maofan，编译时把官方 ipk 转成 apk）
+luci-theme-maofan

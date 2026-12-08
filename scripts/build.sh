@@ -41,6 +41,26 @@ if echo " ${LIST} " | grep -q ' luci-app-sshguard '; then
   mkdir -p "${WORK}/out" && cp /tmp/safedog/dist/*.apk "${WORK}/out/"
 fi
 
+# 3.6 第三方主题：MaoFan 猫点饭（github.com/huladabang/luci-theme-maofan），下载官方 Release 的 ipk 转成 apk
+MAOFAN_VER="${MAOFAN_VER:-1.2.0}"
+if echo " ${LIST} " | grep -q ' luci-theme-maofan '; then
+  echo "==> 打包 MaoFan ${MAOFAN_VER}"
+  MF=/tmp/maofan && rm -rf $MF && mkdir -p $MF/apk
+  U="https://github.com/huladabang/luci-theme-maofan/releases/download/v${MAOFAN_VER}"
+  for p in maofan-data luci-app-maofan luci-theme-maofan; do
+    curl -fsSL -o "$MF/$p.ipk" "$U/${p}_${MAOFAN_VER}-r1_all.ipk"
+  done
+  curl -fsSL -o "$MF/maofan-stun" "$U/maofan-stun-linux-armv7"
+  curl -fsSL -o "$MF/SHA256SUMS.txt" "$U/SHA256SUMS.txt"
+  (cd $MF && for f in maofan-data luci-app-maofan luci-theme-maofan; do grep " ${f}_${MAOFAN_VER}-r1_all.ipk\$" SHA256SUMS.txt | sed "s| ${f}_.*| $f.ipk|"; done > v.sums && grep ' maofan-stun-linux-armv7$' SHA256SUMS.txt | sed 's| maofan-stun-linux-armv7| maofan-stun|' >> v.sums && sha256sum -c v.sums)
+  for p in maofan-data luci-app-maofan luci-theme-maofan; do
+    APK="${WORK}/ib/staging_dir/host/bin/apk" "${WORK}/scripts/ipk2apk.sh" "$MF/$p.ipk" "$MF/apk"
+  done
+  cp $MF/apk/*.apk "${WORK}/ib/packages/"
+  mkdir -p "${WORK}/out" && cp $MF/apk/*.apk "${WORK}/out/"
+  LIST="${LIST} luci-app-maofan"
+fi
+
 PKGS=()
 REMOVE=()
 for p in $LIST; do
@@ -66,6 +86,12 @@ echo "$FINAL" > "${WORK}/packages.final.txt"
 rm -rf "${WORK}/ib/files" && mkdir -p "${WORK}/ib/files"
 [ -d "${WORK}/files" ] && cp -a "${WORK}/files/." "${WORK}/ib/files/"
 mkdir -p "${WORK}/ib/files/etc/uci-defaults"
+if [ -f "/tmp/maofan/maofan-stun" ]; then
+  install -D -m 0755 /tmp/maofan/maofan-stun "${WORK}/ib/files/usr/libexec/maofan-stun"
+  mkdir -p "${WORK}/ib/files/etc/uci-defaults"
+  # 首次开机默认用 MaoFan 主题（排在 Argon 的 uci-defaults 之后），Argon 仍可在 系统 → 系统 → 语言和界面 里切回
+  printf "uci -q set luci.main.mediaurlbase='/luci-static/maofan'\nuci -q commit luci\nexit 0\n" > "${WORK}/ib/files/etc/uci-defaults/99-maofan-default"
+fi
 cat > "${WORK}/ib/files/etc/uci-defaults/99-custom-lan" <<EOF
 uci -q set network.lan.ipaddr='${LAN_IP}'
 uci -q commit network
